@@ -1,0 +1,23 @@
+{
+  "token": {
+    "name": "Lean Token",
+    "symbol": "LEAN",
+    "uri": "https://example.com/lean-metadata.json",
+    "decimals": 6,
+    "totalSupply": "1000000000"
+  },
+  "launch": {
+    "startingMarketCapSol": 30,
+    "percentOfSupplyToPool": 100,
+    "activateAtUnixSeconds": null
+  },
+  "fees": {
+    "antiSnipeStartBps": 5000,
+    "endFeeBps": 100,
+    "decayPeriods": 60,
+    "decaySeconds": 600,
+    "dynamicFee": true,
+    "collectFeesIn": "SOL"
+  },
+  "lockLiquidityForever": true
+}

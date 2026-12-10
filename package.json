@@ -1,0 +1,27 @@
+{
+  "name": "leanlaunch",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Solana launchpad with no bonding curve: coins go straight into a Meteora or PumpSwap pool, no migration.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "demo": "DEMO=1 node server/index.js",
+    "dev": "node --watch server/index.js",
+    "check": "node --check server/index.js && node --check web/app.js",
+    "build:demo": "node scripts/build-demo.mjs"
+  },
+  "dependencies": {
+    "@meteora-ag/cp-amm-sdk": "^1.5.1",
+    "@solana/spl-token": "^0.4.13",
+    "@solana/spl-token-metadata": "^0.1.6",
+    "@solana/web3.js": "^1.98.0",
+    "bn.js": "^5.2.1",
+    "@pump-fun/pump-swap-sdk": "^1.19.0",
+    "@metaplex-foundation/mpl-token-metadata": "^2.13.0"
+  }
+}
