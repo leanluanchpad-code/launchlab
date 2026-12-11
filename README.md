@@ -19,7 +19,7 @@ Bonding curves made sense when DEX pools needed both sides of a pair on day one.
 | | **Meteora** (default) | **PumpSwap** |
 |---|---|---|
 | Where it trades | Meteora DAMM v2 | PumpSwap, pump.fun's own AMM |
-| SOL from the creator | 0 | 1, 5, 10 or 30 SOL (sets the starting market cap) |
+| SOL from the creator | 0 | 0.1 to 30 SOL (sets the starting market cap) |
 | Price floor | Yes: one-sided range starts at the launch price | No: constant-product pool, price can go below launch |
 | Anti-snipe | 10% fee fading to 1% in 30 s (or off) | No |
 | LP | Locked forever, fees claimable by the creator in SOL | LP tokens burned; fees stay in the pool |

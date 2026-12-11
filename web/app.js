@@ -475,7 +475,7 @@ function paintGrid() {
 }
 
 function viewCreate(root) {
-  const f = { name: '', symbol: '', description: '', image: null, twitter: '', telegram: '', website: '', venue: 'meteora', startMcapSol: 30, seedSol: 5, fees: { ...DEFAULT_FEES }, ack: false };
+  const f = { name: '', symbol: '', description: '', image: null, twitter: '', telegram: '', website: '', venue: 'meteora', startMcapSol: 30, seedSol: 1, fees: { ...DEFAULT_FEES }, ack: false };
   root.innerHTML = `<main class="wrap">
     <h1 class="page-h">Launch a coin</h1>
     <p class="page-sub">Two wallet approvals and your coin is live on a real DEX pool. No curve to fill, nothing to migrate.</p>
@@ -514,8 +514,8 @@ function viewCreate(root) {
         </div>
         <div id="psOpts" hidden>
           <div class="field"><label id="sLbl">Your SOL in the pool</label>
-            <div class="chips" role="radiogroup" aria-labelledby="sLbl">${[1, 5, 10, 30].map((v) => `<button type="button" role="radio" aria-checked="${v === 5}" class="chip ${v === 5 ? 'on' : ''}" data-seed="${v}">${v} SOL</button>`).join('')}</div>
-            <span class="hint">PumpSwap pools need both sides. With your whole supply in the pool, the starting market cap equals the SOL you put in.</span>
+            <div class="chips" role="radiogroup" aria-labelledby="sLbl">${[0.1, 0.25, 0.5, 1, 5, 10, 30].map((v) => `<button type="button" role="radio" aria-checked="${v === 1}" class="chip ${v === 1 ? 'on' : ''}" data-seed="${v}">${v} SOL</button>`).join('')}</div>
+            <span class="hint">PumpSwap pools need both sides. With your whole supply in the pool, the starting market cap equals the SOL you put in. Under 1 SOL is cheap to launch but thin: early buys and sells move the price a lot.</span>
           </div>
         </div>
         <label class="check"><input type="checkbox" id="ack"> <span id="ackTxt"></span></label>

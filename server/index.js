@@ -31,7 +31,7 @@ if (!DEMO) {
 // ---------- validation ----------
 const B58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const MCAPS = [15, 30, 60, 120]; const START_FEES = [100, 500, 1000, 2500]; const DECAYS = [15, 30, 60];
-const VENUES = ['meteora', 'pumpswap']; const SEEDS = [1, 5, 10, 30];
+const VENUES = ['meteora', 'pumpswap']; const SEEDS = [0.1, 0.25, 0.5, 1, 5, 10, 30];
 const URL_OK = (u) => !u || (/^https:\/\/[^\s<>"']{3,200}$/.test(u));
 function cleanLaunch(b) {
   const name = String(b.name || '').trim(); const symbol = String(b.symbol || '').trim().toUpperCase();
