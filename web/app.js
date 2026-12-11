@@ -119,6 +119,8 @@ function feeAt(c, now = Date.now()) {
 }
 
 // ---------- state ----------
+const OFFICIAL = { symbol: 'LLP', mint: 'DVpbK55mLVfgG3tGfm81S79RbFXbPokLFL2mLUsvpump' };
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-copy-ca]'); if (!b) return; navigator.clipboard?.writeText(b.dataset.copyCa); toast('Contract address copied'); });
 const state = { mode: 'demo', solUsd: 180, wallet: null, coins: [], api: null, cfg: {}, view: null, tab: 'new', q: '' };
 
 // ---------- demo backend ----------
@@ -364,7 +366,13 @@ function liveView(c) {
 function header() {
   const route = location.hash.split('/')[1] || '';
   const w = state.wallet;
-  return `<header class="top"><div class="wrap">
+  const O = OFFICIAL;
+  return `<div class="official"><div class="wrap"><span>Official token <b>$${O.symbol}</b></span>
+    <span class="mono ca-full">${O.mint}</span><span class="mono ca-short">${short(O.mint, 6)}</span>
+    <button class="copy" data-copy-ca="${O.mint}">Copy CA</button>
+    <a href="https://dexscreener.com/solana/${O.mint}" target="_blank" rel="noopener">Chart</a>
+    <a href="https://pump.fun/coin/${O.mint}" target="_blank" rel="noopener">pump.fun</a></div></div>
+  <header class="top"><div class="wrap">
     <a class="brand" href="#/" aria-label="leanlaunch home">${MARK(30)}<span class="word">lean<b>launch</b></span></a>
     <nav class="nav" aria-label="Main">
       <a href="#/" class="${route === '' || route === 'coin' ? 'on' : ''}">Coins</a>

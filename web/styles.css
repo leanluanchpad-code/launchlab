@@ -209,3 +209,12 @@ details.adv summary{cursor:pointer;color:var(--muted);font-weight:600;margin-bot
 .chip.custom:focus-within{border-color:var(--accent)}
 .chip.custom input{width:72px;-moz-appearance:textfield;appearance:textfield}
 .chip.custom input::-webkit-outer-spin-button,.chip.custom input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+
+.official{background:var(--accent);color:#0B0F0E;font-size:13px;font-weight:600}
+.official .wrap{display:flex;align-items:center;justify-content:center;gap:12px;min-height:36px;flex-wrap:wrap}
+.official b{font-weight:800}
+.official .mono{opacity:.85}
+.official .ca-short{display:none}
+.official .copy{background:#0B0F0E;color:var(--accent);border:0;border-radius:8px;padding:4px 10px;font:inherit;font-weight:700;cursor:pointer}
+.official a{color:#0B0F0E;text-decoration:underline;text-underline-offset:2px}
+@media (max-width:760px){.official .ca-full,.official a[href*="pump.fun"]{display:none}.official .ca-short{display:inline}.official .wrap{gap:8px;font-size:12px}}
