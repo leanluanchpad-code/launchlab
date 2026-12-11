@@ -329,7 +329,7 @@ class LiveApi {
     const u = `https://lite-api.jup.ag/swap/v1/quote?inputMint=${inM}&outputMint=${outM}&amount=${raw}&slippageBps=300`;
     const q = await (await fetch(u)).json();
     if (q.error || !q.outAmount) {
-      if (side === 'sell') throw new Error('Not enough SOL in the pool yet. Sellers can only take out SOL that buyers put in, so try a smaller amount.');
+      if (side === 'sell') throw new Error('Too small to sell: this amount is worth less than 0.000001 SOL (leftover dust from an earlier sell).');
       throw new Error('No route yet. New pools can take a minute to show up on Jupiter.');
     }
     return q;
@@ -724,7 +724,7 @@ async function viewCoin(root, mint) {
     paintFee();
     $('#kpis').innerHTML = [['Price', `${price(c.priceSol)} SOL`], ['Market cap', usd(c.mcapSol)], ['SOL in pool', `${compact(c.solIn)} SOL`], ['24h volume', usd(c.vol24)]]
       .map(([k, v]) => `<div class="kpi"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
-    const h = state.api.holding(c.mint);
+    const h0 = state.api.holding(c.mint); const h = h0 * (c.priceSol || 0) < 1e-6 ? 0 : h0;
     $('#held').textContent = h > 0 ? `You hold ${compact(h)} ${c.symbol}` : '';
     const ps = c.venue === 'pumpswap';
     $('#poolInfo').innerHTML = [['DEX', ps ? "PumpSwap (pump.fun's DEX)" : 'Meteora DAMM v2'], ['Bonding curve', 'None'], ['Migration', 'Not needed'],
