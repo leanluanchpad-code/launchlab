@@ -136,6 +136,18 @@ const SEED = [
   ['Rain Check', 'RAIN', 'Come back later. Price will be higher. Maybe.', 0.4, 1],
 ];
 
+class PreviewApi {
+  constructor() { this.listeners = new Set(); }
+  on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  async config() { return { mode: 'preview', cluster: 'mainnet-beta', solUsd: 180, platformFeeSol: 0 }; }
+  async listCoins() { return []; }
+  async getCoin() { return null; }
+  async connect() { throw new Error('Launches open soon. Follow @leanlaunchsol for the date.'); }
+  async balanceOf() { return 0; }
+  holding() { return 0; }
+  async launch() { throw new Error('Launches open soon. Follow @leanlaunchsol for the date.'); }
+}
+
 class DemoApi {
   constructor() {
     const r = rng(42);
@@ -258,7 +270,7 @@ class LiveApi {
   get conn() { return (this._conn ||= new this.web3.Connection(this.cfg.rpc, 'confirmed')); }
   provider() {
     const p = window.phantom?.solana || window.solflare || window.backpack?.solana || window.solana;
-    if (!p) throw new Error('No Solana wallet found. Install Phantom, Solflare or Backpack.');
+    if (!p) { const e = new Error('No Solana wallet found. Install Phantom, Solflare or Backpack.'); e.noWallet = true; throw e; }
     return p;
   }
   async api(path, body) {
@@ -356,7 +368,7 @@ function header() {
     </nav>
     <a class="icon-btn" href="${X_URL}" target="_blank" rel="noopener" aria-label="leanlaunch on X">${ICON.x}</a>
     ${state.mode === 'demo' ? '<span class="demo-pill" title="Simulated coins and wallet. Nothing touches the chain.">Demo</span>' : ''}
-    <button class="btn ${w ? '' : 'primary'}" id="walletBtn">${w ? `<span class="mono">${short(w.address)}</span><span class="muted">${w.balance.toFixed(2)} SOL</span>` : 'Connect wallet'}</button>
+    ${state.mode === 'preview' ? '<span class="demo-pill" title="Launches are not open yet.">Coming soon</span>' : `<button class="btn ${w ? '' : 'primary'}" id="walletBtn">${w ? `<span class="mono">${short(w.address)}</span><span class="muted">${w.balance.toFixed(2)} SOL</span>` : 'Connect wallet'}</button>`}
   </div></header>`;
 }
 function footer() {
@@ -367,12 +379,24 @@ function footer() {
 }
 async function connectWallet() {
   try { state.wallet = await state.api.connect(); paintHeader(); toast(state.mode === 'demo' ? 'Demo wallet connected' : 'Wallet connected'); }
-  catch (e) { toast(e.message); }
+  catch (e) { if (e.noWallet) getWalletModal(); else toast(e.message); }
+}
+function getWalletModal() {
+  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+  const here = encodeURIComponent(location.href);
+  const links = mobile
+    ? [['Open in Phantom', `https://phantom.app/ul/browse/${here}?ref=${encodeURIComponent(location.origin)}`], ['Open in Solflare', `https://solflare.com/ul/v1/browse/${here}?ref=${encodeURIComponent(location.origin)}`]]
+    : [['Get Phantom', 'https://phantom.com/download'], ['Get Solflare', 'https://solflare.com/download']];
+  const m = modal(`<h2>You need a Solana wallet</h2>
+    <p class="muted" style="margin:0 0 16px">${mobile ? 'Open leanlaunch inside a wallet app to connect.' : 'Install a wallet extension, create a wallet, then come back and press Connect wallet.'} Your keys stay in your wallet. leanlaunch never sees them.</p>
+    <div style="display:grid;gap:10px">${links.map(([l, u]) => `<a class="btn primary big block" href="${u}" target="_blank" rel="noopener">${l}</a>`).join('')}
+    <button class="btn block" id="gwClose">Close</button></div>`);
+  $('#gwClose', m).onclick = () => m.remove();
 }
 async function refreshBalance() { if (state.wallet) { state.wallet.balance = await state.api.balanceOf(); paintHeader(); } }
 function paintHeader() {
   const h = $('header.top'); if (!h) return;
-  h.outerHTML = header(); $('#walletBtn').onclick = () => (state.wallet ? null : connectWallet());
+  h.outerHTML = header(); if ($('#walletBtn')) $('#walletBtn').onclick = () => (state.wallet ? null : connectWallet());
 }
 
 // ---------- views ----------
@@ -393,12 +417,17 @@ async function viewHome(root) {
         <div class="row"><span class="lbl">Liquidity</span><div class="badge-lock">${ICON.lock} LP locked or burned at launch. Nobody can pull it.</div></div>
       </div>
     </section>
-    <section class="stats" aria-label="Platform stats">
+    ${state.mode === 'preview' ? `<section class="stats" aria-label="What to expect">
+      <div class="stat"><div class="k">Status</div><div class="v">Coming soon</div></div>
+      <div class="stat"><div class="k">Pools</div><div class="v">Meteora · PumpSwap</div></div>
+      <div class="stat"><div class="k">LP at launch</div><div class="v">Locked or burned</div></div>
+      <div class="stat"><div class="k">Migrations needed</div><div class="v">0</div></div>
+    </section>` : `<section class="stats" aria-label="Platform stats">
       <div class="stat"><div class="k">Coins launched</div><div class="v" id="stCoins">${coins.length}</div></div>
       <div class="stat"><div class="k">24h volume</div><div class="v" id="stVol">${usd(totalVol)}</div></div>
       <div class="stat"><div class="k">LP locked or burned</div><div class="v">100%</div></div>
       <div class="stat"><div class="k">Migrations needed</div><div class="v">0</div></div>
-    </section>
+    </section>`}
     <section id="coins">
       <div class="bar">
         <div class="tabs" role="tablist" aria-label="Sort coins">
@@ -412,14 +441,14 @@ async function viewHome(root) {
   $$('[data-tab]').forEach((b) => (b.onclick = () => { state.tab = b.dataset.tab; $$('[data-tab]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b); }); paintGrid(); }));
   $('#q').oninput = (e) => { state.q = e.target.value; paintGrid(); };
   paintGrid();
-  return { async refresh() { state.coins = await state.api.listCoins(); paintGrid(); $('#stCoins').textContent = state.coins.length; $('#stVol').textContent = usd(state.coins.reduce((a, c) => a + (c.vol24 || 0), 0)); } };
+  return { async refresh() { state.coins = await state.api.listCoins(); paintGrid(); if (!$('#stCoins')) return; $('#stCoins').textContent = state.coins.length; $('#stVol').textContent = usd(state.coins.reduce((a, c) => a + (c.vol24 || 0), 0)); } };
 }
 function paintGrid() {
   const g = $('#grid'); if (!g) return;
   const q = state.q.trim().toLowerCase();
   let list = state.coins.filter((c) => !q || c.name.toLowerCase().includes(q) || c.symbol.toLowerCase().includes(q) || c.mint.toLowerCase().includes(q));
   list.sort(state.tab === 'new' ? (a, b) => b.createdAt - a.createdAt : state.tab === 'top' ? (a, b) => b.mcapSol - a.mcapSol : (a, b) => b.vol24 - a.vol24);
-  if (!list.length) { g.innerHTML = `<div class="empty">${q ? 'No coins match that search.' : 'No coins yet. <a class="up" href="#/create">Launch the first one.</a>'}</div>`; return; }
+  if (!list.length) { g.innerHTML = `<div class="empty">${q ? 'No coins match that search.' : (state.mode === 'preview' ? `No coins yet. Launches open soon. <a class="up" href="${X_URL}" target="_blank" rel="noopener">Follow @leanlaunchsol</a> for the date.` : 'No coins yet. <a class="up" href="#/create">Launch the first one.</a>')}</div>`; return; }
   g.innerHTML = list.map((c) => {
     const isNew = Date.now() - c.createdAt < 15 * 60e3;
     return `<a class="card" href="#/coin/${c.mint}">
@@ -437,6 +466,7 @@ function viewCreate(root) {
   root.innerHTML = `<main class="wrap">
     <h1 class="page-h">Launch a coin</h1>
     <p class="page-sub">Two wallet approvals and your coin is live on a real DEX pool. No curve to fill, nothing to migrate.</p>
+    ${state.mode === 'preview' ? `<div class="notice" role="status">Launches aren't open yet. You can look around the form, but nothing can be launched. <a class="up" href="${X_URL}" target="_blank" rel="noopener">Follow @leanlaunchsol</a> for the date.</div>` : ''}
     <div class="two">
       <form class="panel" id="form" novalidate>
         <div class="field"><label for="img">Image</label>
@@ -523,7 +553,8 @@ function viewCreate(root) {
       ['Your cost', `≈ ${fee.toFixed(3)} SOL (rent${state.cfg.platformFeeSol ? ' + platform fee' : ''})`],
     ]).map(([k, v]) => `<div class="kv"><span>${k}</span><span>${v}</span></div>`).join('');
     const ok = f.name.trim() && /^[A-Z0-9]{2,10}$/.test(f.symbol) && f.ack;
-    $('#go').disabled = !ok;
+    $('#go').disabled = !ok || state.mode === 'preview';
+    if (state.mode === 'preview') $('#go').textContent = 'Launches open soon';
   };
   const bind = (id, key, fn = (v) => v) => ($('#' + id).oninput = (e) => { f[key] = fn(e.target.value); paint(); });
   bind('name', 'name'); bind('symbol', 'symbol', (v) => v.toUpperCase().replace(/[^A-Z0-9]/g, '')); bind('desc', 'description');
@@ -738,7 +769,7 @@ async function route() {
   if (location.hash === '#coins') { $('#coins')?.scrollIntoView({ behavior: 'smooth' }); return; }
   const app = $('#app');
   app.innerHTML = header() + '<div id="view"></div>';
-  $('#walletBtn').onclick = () => (state.wallet ? null : connectWallet());
+  if ($('#walletBtn')) $('#walletBtn').onclick = () => (state.wallet ? null : connectWallet());
   const root = $('#view');
   try {
     state.view = page === 'create' ? viewCreate(root) : page === 'coin' ? await viewCoin(root, arg) : page === 'how' ? viewHow(root) : await viewHome(root);
@@ -753,7 +784,8 @@ async function boot() {
     try { const r = await fetch('/api/config', { signal: AbortSignal.timeout(3000) }); if (r.ok) cfg = await r.json(); } catch {}
   }
   if (cfg && cfg.mode === 'live') { state.mode = 'live'; state.api = new LiveApi(cfg); }
-  else { state.mode = 'demo'; state.api = new DemoApi(); cfg = await state.api.config(); }
+  else if (forceDemo) { state.mode = 'demo'; state.api = new DemoApi(); cfg = await state.api.config(); }
+  else { state.mode = 'preview'; state.api = new PreviewApi(); cfg = await state.api.config(); }
   state.cfg = cfg; state.solUsd = cfg.solUsd || 180;
   state.api.on(async (ev) => {
     if (!state.view?.refresh) return;

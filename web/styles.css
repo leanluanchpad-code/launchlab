@@ -202,3 +202,4 @@ details.adv summary{cursor:pointer;color:var(--muted);font-weight:600;margin-bot
 .icon-btn:hover{border-color:#34403A;background:var(--panel2)}
 [hidden]{display:none!important}
 @media (max-width:560px){.venues{grid-template-columns:1fr}}
+.notice{margin:0 0 20px;padding:12px 16px;border:1px solid rgba(198,244,50,.35);background:rgba(198,244,50,.08);border-radius:12px;color:#E8F7B8;font-size:14px}

@@ -10,22 +10,20 @@ import {
   createAssociatedTokenAccountIdempotentInstruction, createBurnInstruction, createInitializeMint2Instruction,
   createMintToInstruction, createSetAuthorityInstruction, getAssociatedTokenAddressSync, getMinimumBalanceForRentExemptMint, getMint,
 } from '@solana/spl-token';
-import { createCreateMetadataAccountV3Instruction, PROGRAM_ID as METADATA_PROGRAM_ID } from '@metaplex-foundation/mpl-token-metadata';
+// mpl-token-metadata v2 is CommonJS: default-import it so Node's ESM loader never chokes on named exports.
+import mplTokenMetadata from '@metaplex-foundation/mpl-token-metadata';
+const { createCreateMetadataAccountV3Instruction, PROGRAM_ID: METADATA_PROGRAM_ID } = mplTokenMetadata;
 import BN from 'bn.js';
-import { OnlinePumpAmmSdk, PUMP_AMM_SDK } from '@pump-fun/pump-swap-sdk';
+import { OnlinePumpAmmSdk, PUMP_AMM_SDK, poolPda as sdkPoolPda, lpMintPda as sdkLpMintPda } from '@pump-fun/pump-swap-sdk';
 
 export const PUMP_AMM_PROGRAM_ID = new PublicKey('pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA');
 const DECIMALS = 6;
 const RAW_SUPPLY = 1_000_000_000n * 10n ** BigInt(DECIMALS);
 const POOL_INDEX = 0;
 
-// PumpSwap pool PDA: ["pool", index u16 LE, creator, base mint, quote mint]
-export function poolPda(creator, baseMint, quoteMint = NATIVE_MINT, index = POOL_INDEX) {
-  const idx = Buffer.alloc(2); idx.writeUInt16LE(index);
-  return PublicKey.findProgramAddressSync(
-    [Buffer.from('pool'), idx, creator.toBuffer(), baseMint.toBuffer(), quoteMint.toBuffer()], PUMP_AMM_PROGRAM_ID)[0];
-}
-export const lpMintPda = (pool) => PublicKey.findProgramAddressSync([Buffer.from('pool_lp_mint'), pool.toBuffer()], PUMP_AMM_PROGRAM_ID)[0];
+// PDAs come from the SDK so they always match the deployed program.
+export const poolPda = (creator, baseMint, quoteMint = NATIVE_MINT, index = POOL_INDEX) => sdkPoolPda(index, creator, baseMint, quoteMint);
+export const lpMintPda = (pool) => sdkLpMintPda(pool);
 
 export function makePumpSwap({ conn, finalize, platform, platformFeeSol }) {
   const online = new OnlinePumpAmmSdk(conn);
