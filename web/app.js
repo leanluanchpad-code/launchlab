@@ -320,8 +320,16 @@ class LiveApi {
     step(2);
     const pool = await this.api('/api/launch/pool', { launchId: prep.launchId, positionNft: nftKp.publicKey.toBase58() });
     step(3); await this.signSend(pool.poolTx, f.venue === 'pumpswap' ? [] : [nftKp]);
-    let done = await this.api('/api/launch/confirm', { launchId: prep.launchId });
-    if (done.lockTx) { await this.signSend(done.lockTx); done = await this.api('/api/launch/confirm', { launchId: prep.launchId }); }
+    // RPC nodes can lag a few seconds behind the wallet, so keep asking instead of failing.
+    const confirm = async () => { for (let i = 0; i < 15; i++) {
+      try { const d = await this.api('/api/launch/confirm', { launchId: prep.launchId }); if (d.coin || d.lockTx) return d; } catch (e) { if (i === 14) throw e; }
+      await new Promise((r) => setTimeout(r, 2000)); } return {}; };
+    let done = await confirm();
+    if (done.lockTx) {
+      await this.signSend(done.lockTx);
+      for (let i = 0; i < 15 && !done.coin; i++) { await new Promise((r) => setTimeout(r, 2000)); done = await confirm(); }
+    }
+    if (!done.coin) throw new Error('Your pool is live, but the listing is still catching up. It will appear on the site within a minute or two.');
     step(4);
     return { mint: done.coin.mint };
   }
@@ -595,7 +603,7 @@ function viewCreate(root) {
     if (!state.wallet) { await connectWallet(); if (!state.wallet) return; }
     const steps = ['Preparing your token', 'Approve: create token & fix supply', 'Preparing your pool',
       f.venue === 'pumpswap' ? 'Approve: open PumpSwap pool & burn LP' : 'Approve: open pool & lock liquidity', `Live on ${VENUES[f.venue]}`];
-    const m = modal(`<h2>Launching $${esc(f.symbol)}</h2><p class="muted" style="margin:0">Keep this tab open. Your wallet will ask you to approve twice.</p>
+    const m = modal(`<h2>Launching $${esc(f.symbol)}</h2><p class="muted" style="margin:0">Keep this tab open. Your wallet will ask you to approve two or three times.</p>
       <ol class="prog">${steps.map((s, i) => `<li data-s="${i}"><span class="dot">${i + 1}</span>${s}</li>`).join('')}</ol><div id="mEnd"></div>`);
     const step = (i) => $$('.prog li', m).forEach((li, k) => { li.className = k < i ? 'done' : k === i ? 'active' : ''; if (k < i) li.querySelector('.dot').textContent = '✓'; });
     try {

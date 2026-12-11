@@ -128,17 +128,32 @@ async function api(req, res, url) {
   if (p === '/api/launch/confirm' && m === 'POST') {
     const { launchId } = await readJson(req); const l = store.launch(launchId);
     if (!l || !l.pool) throw httpErr(404, 'Unknown launch.');
+    if (store.coin(l.mint)) return send(res, 200, { coin: publicCoin(store.coin(l.mint)) });
     const chk = await chain.venue(l.venue).checkPool(l);
     if (!chk.locked) return send(res, 200, { lockTx: chk.lockTx });
-    const coin = { mint: l.mint, name: l.name, symbol: l.symbol, description: l.description, image: l.image,
-      creator: l.creator, pool: l.pool, position: l.position, venue: l.venue, seedSol: l.seedSol, startMcapSol: l.startMcapSol, fees: l.fees,
-      twitter: l.twitter, telegram: l.telegram, website: l.website, createdAt: Date.now(), status: 'live' };
-    store.putCoin(coin); store.putLaunch({ ...l, stage: 'done' }); market.refreshCoins();
-    return send(res, 200, { coin: publicCoin(coin) });
+    return send(res, 200, { coin: publicCoin(finishLaunch(l)) });
   }
   throw httpErr(404, 'Not found.');
 }
 
+
+// Register a launch whose pool exists and whose LP is locked or burned.
+function finishLaunch(l) {
+  const coin = { mint: l.mint, name: l.name, symbol: l.symbol, description: l.description, image: l.image,
+    creator: l.creator, pool: l.pool, position: l.position, venue: l.venue, seedSol: l.seedSol, startMcapSol: l.startMcapSol, fees: l.fees,
+    twitter: l.twitter, telegram: l.telegram, website: l.website, createdAt: Date.now(), status: 'live' };
+  store.putCoin(coin); store.putLaunch({ ...l, stage: 'done' }); market.refreshCoins();
+  return coin;
+}
+// Safety net: if a browser closed (or an RPC lagged) after the pool tx, finish the launch here.
+async function sweepLaunches() {
+  for (const l of store.launches()) {
+    if (l.stage !== 'pool' || !l.pool || store.coin(l.mint) || Date.now() - l.createdAt > 7 * 864e5) continue;
+    try { const chk = await chain.venue(l.venue).checkPool(l); if (chk.locked) { finishLaunch({ ...l, createdAt: l.createdAt }); console.log('recovered launch', l.mint); } }
+    catch { /* pool not there (yet); try again next sweep */ }
+  }
+}
+setTimeout(() => sweepLaunches().catch(() => {}), 5000); setInterval(() => sweepLaunches().catch(() => {}), 60000);
 // ---------- static ----------
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.json': 'application/json', '.ico': 'image/x-icon' };

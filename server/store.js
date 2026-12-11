@@ -21,6 +21,7 @@ export function makeStore(dir) {
     coin: (mint) => db.coins[mint],
     putCoin(c) { db.coins[c.mint] = c; save(); },
     launch: (id) => db.launches[id],
+    launches: () => Object.values(db.launches),
     launchByMint: (mint) => Object.values(db.launches).find((l) => l.mint === mint),
     putLaunch(l) { db.launches[l.id] = l; save(); },
     imagePath: (name) => path.join(dir, 'img', name),
