@@ -21,7 +21,7 @@ Bonding curves made sense when DEX pools needed both sides of a pair on day one.
 | Where it trades | Meteora DAMM v2 | PumpSwap, pump.fun's own AMM |
 | SOL from the creator | 0 | 1, 5, 10 or 30 SOL (sets the starting market cap) |
 | Price floor | Yes: one-sided range starts at the launch price | No: constant-product pool, price can go below launch |
-| Anti-snipe | 50% fee decaying to 1% | No |
+| Anti-snipe | 10% fee fading to 1% in 30 s (or off) | No |
 | LP | Locked forever, fees claimable by the creator in SOL | LP tokens burned; fees stay in the pool |
 | Token program | Token-2022 + metadata extension | Classic SPL + Metaplex metadata |
 | Code | `server/chain.js` | `server/pumpswap.js` |
@@ -31,7 +31,7 @@ Bonding curves made sense when DEX pools needed both sides of a pair on day one.
 | | What happens | Who signs |
 |---|---|---|
 | **Tx 1** | Token-2022 mint with on-chain metadata · 1B supply minted to the creator · **mint authority revoked** · no freeze authority · optional platform fee | creator wallet + new mint key (made in the browser) |
-| **Tx 2** | Meteora DAMM v2 `TOKEN/SOL` pool, one-sided range `[launch price, max)`, 100% of supply, **LP locked at creation**, anti-snipe fee 50% → 1% over 10 min, fees paid in SOL | creator wallet + position-NFT key (made in the browser) |
+| **Tx 2** | Meteora DAMM v2 `TOKEN/SOL` pool, one-sided range `[launch price, max)`, 100% of supply, **LP locked at creation**, anti-snipe fee 10% → 1% over 30 s (optional), fees paid in SOL | creator wallet + position-NFT key (made in the browser) |
 | check | Server reads the pool and position back from the chain and only lists the coin if the LP is fully locked. If not, it hands the creator a `permanentLockPosition` tx first. | n/a (read only) |
 
 Because the pool starts with zero SOL and a range that begins at the launch price, **the launch price is a hard floor**. Sellers can only sell into SOL that buyers put in.

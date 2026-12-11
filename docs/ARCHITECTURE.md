@@ -35,7 +35,7 @@ The server could build a malicious transaction. The wallet's simulation shows th
 
 ## Anti-snipe
 
-DAMM v2's fee scheduler starts the swap fee high and decays it exponentially. Defaults: 50% → 1% over 600 s in 60 steps. First-block snipers pay most of their buy as fees, which go to the locked position (the creator) rather than to the sniper.
+DAMM v2's fee scheduler starts the swap fee high and decays it exponentially. Defaults: 10% → 1% over 30 s in 1-second steps (creator can pick Off, 5%, 10% or 25%, fading over 15, 30 or 60 s). First-block snipers pay extra, which go to the locked position (the creator) rather than to the sniper.
 
 ## Data
 

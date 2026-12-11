@@ -30,7 +30,7 @@ if (!DEMO) {
 
 // ---------- validation ----------
 const B58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const MCAPS = [15, 30, 60, 120]; const START_FEES = [2500, 5000, 8000]; const DECAYS = [300, 600, 1800];
+const MCAPS = [15, 30, 60, 120]; const START_FEES = [100, 500, 1000, 2500]; const DECAYS = [15, 30, 60];
 const VENUES = ['meteora', 'pumpswap']; const SEEDS = [1, 5, 10, 30];
 const URL_OK = (u) => !u || (/^https:\/\/[^\s<>"']{3,200}$/.test(u));
 function cleanLaunch(b) {
@@ -43,7 +43,7 @@ function cleanLaunch(b) {
   if (!VENUES.includes(venue)) throw httpErr(400, 'Unknown venue.');
   const f = b.fees || {};
   if (venue === 'meteora') {
-    if (!MCAPS.includes(Number(b.startMcapSol))) throw httpErr(400, 'Unsupported starting market cap.');
+    { const m = Number(b.startMcapSol); if (!Number.isInteger(m) || m < 5 || m > 1000) throw httpErr(400, 'Starting market cap must be 5 to 1000 SOL.'); }
     if (!START_FEES.includes(Number(f.startBps)) || !DECAYS.includes(Number(f.seconds))) throw httpErr(400, 'Unsupported fee settings.');
   } else if (!SEEDS.includes(Number(b.seedSol))) throw httpErr(400, 'Unsupported SOL amount for the pool.');
   for (const k of ['twitter', 'telegram', 'website']) if (!URL_OK(b[k])) throw httpErr(400, `${k} must be an https:// link.`);
@@ -51,7 +51,7 @@ function cleanLaunch(b) {
   const ps = venue === 'pumpswap';
   return { name, symbol, description, creator: b.creator, mint: b.mint, venue, seedSol: ps ? Number(b.seedSol) : 0,
     startMcapSol: ps ? Number(b.seedSol) : Number(b.startMcapSol),
-    fees: ps ? null : { startBps: Number(f.startBps), endBps: 100, seconds: Number(f.seconds), periods: 60 },
+    fees: ps ? null : { startBps: Number(f.startBps), endBps: 100, seconds: Number(f.seconds), periods: Number(f.startBps) <= 100 ? 1 : Math.min(Number(f.seconds), 30) },
     twitter: b.twitter || '', telegram: b.telegram || '', website: b.website || '' };
 }
 function saveImage(dataUrl, mint) {

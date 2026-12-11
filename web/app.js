@@ -8,7 +8,9 @@
 
 // ---------- constants ----------
 const SUPPLY = 1_000_000_000;               // whole tokens, 6 decimals on-chain
-const DEFAULT_FEES = { startBps: 5000, endBps: 100, seconds: 600, periods: 60 };
+const DEFAULT_FEES = { startBps: 1000, endBps: 100, seconds: 30, periods: 30 };
+const feePeriods = (startBps, seconds) => (startBps <= 100 ? 1 : Math.min(seconds, 30));
+const secLabel = (s) => (s < 60 ? `${s}s` : `${s / 60} min`);
 const X_URL = 'https://x.com/leanlaunchsol';
 const PUMPSWAP_FEE_PCT = 0.25;            // shown in demo quotes; live quotes come from Jupiter
 const VENUES = { meteora: 'Meteora', pumpswap: 'PumpSwap' };
@@ -326,7 +328,10 @@ class LiveApi {
     const [inM, outM, raw] = side === 'buy' ? [SOL, mint, Math.floor(amount * 1e9)] : [mint, SOL, Math.floor(amount * 10 ** decimals)];
     const u = `https://lite-api.jup.ag/swap/v1/quote?inputMint=${inM}&outputMint=${outM}&amount=${raw}&slippageBps=300`;
     const q = await (await fetch(u)).json();
-    if (q.error || !q.outAmount) throw new Error(q.error || 'No route yet. New pools can take a minute to index.');
+    if (q.error || !q.outAmount) {
+      if (side === 'sell') throw new Error('Not enough SOL in the pool yet. Sellers can only take out SOL that buyers put in, so try a smaller amount.');
+      throw new Error('No route yet. New pools can take a minute to show up on Jupiter.');
+    }
     return q;
   }
   async quote(mint, side, amount) {
@@ -491,12 +496,12 @@ function viewCreate(root) {
         </div>
         <div id="metOpts">
         <div class="field"><label id="mcLbl">Starting market cap</label>
-          <div class="chips" role="radiogroup" aria-labelledby="mcLbl">${[15, 30, 60, 120].map((v) => `<button type="button" role="radio" aria-checked="${v === 30}" class="chip ${v === 30 ? 'on' : ''}" data-mc="${v}">${v} SOL</button>`).join('')}</div>
+          <div class="chips" role="radiogroup" aria-labelledby="mcLbl">${[15, 30, 60, 120].map((v) => `<button type="button" role="radio" aria-checked="${v === 30}" class="chip ${v === 30 ? 'on' : ''}" data-mc="${v}">${v} SOL</button>`).join('')}<label class="chip custom"><input id="mcCustom" type="number" inputmode="decimal" min="5" max="1000" step="1" placeholder="Custom" aria-label="Custom starting market cap in SOL"> SOL</label></div>
           <span class="hint">Sets the launch price and the floor. Higher = deeper, slower-moving launch.</span>
         </div>
         <details class="adv"><summary>Anti-snipe settings</summary>
-          <div class="field"><label id="fLbl">Fee at launch</label><div class="chips" role="radiogroup" aria-labelledby="fLbl">${[25, 50, 80].map((v) => `<button type="button" role="radio" aria-checked="${v === 50}" class="chip ${v === 50 ? 'on' : ''}" data-fee="${v}">${v}%</button>`).join('')}</div></div>
-          <div class="field"><label id="dLbl">Decays to 1% over</label><div class="chips" role="radiogroup" aria-labelledby="dLbl">${[[300, '5 min'], [600, '10 min'], [1800, '30 min']].map(([v, l]) => `<button type="button" role="radio" aria-checked="${v === 600}" class="chip ${v === 600 ? 'on' : ''}" data-decay="${v}">${l}</button>`).join('')}</div></div>
+          <div class="field"><label id="fLbl">Fee at launch</label><div class="chips" role="radiogroup" aria-labelledby="fLbl">${[[1, 'Off'], [5, '5%'], [10, '10%'], [25, '25%']].map(([v, l]) => `<button type="button" role="radio" aria-checked="${v === 10}" class="chip ${v === 10 ? 'on' : ''}" data-fee="${v}">${l}</button>`).join('')}</div></div>
+          <div class="field"><label id="dLbl">Decays to 1% over</label><div class="chips" role="radiogroup" aria-labelledby="dLbl">${[[15, '15s'], [30, '30s'], [60, '60s']].map(([v, l]) => `<button type="button" role="radio" aria-checked="${v === 30}" class="chip ${v === 30 ? 'on' : ''}" data-decay="${v}">${l}</button>`).join('')}</div></div>
         </details>
         </div>
         <div id="psOpts" hidden>
@@ -547,7 +552,7 @@ function viewCreate(root) {
       ['Launch price', `${price(p0)} SOL`],
       ['Starting market cap', `${f.startMcapSol} SOL · ${usd(f.startMcapSol)}`],
       ['SOL of buys to 10x', `≈ ${solTo10x.toFixed(1)} SOL`],
-      ['Anti-snipe fee', `${f.fees.startBps / 100}% → 1% over ${f.fees.seconds / 60} min`],
+      ['Anti-snipe fee', f.fees.startBps <= 100 ? 'Off (1% from the first block)' : `${f.fees.startBps / 100}% → 1% over ${secLabel(f.fees.seconds)}`],
       ['Pool', 'Meteora DAMM v2, one-sided'],
       ['Liquidity', 'Locked forever'],
       ['Your cost', `≈ ${fee.toFixed(3)} SOL (rent${state.cfg.platformFeeSol ? ' + platform fee' : ''})`],
@@ -567,7 +572,11 @@ function viewCreate(root) {
     $$('[data-venue]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); paint();
   }));
   radio('seed', (v) => { f.seedSol = v; f.ack = false; $('#ack').checked = false; });
-  radio('mc', (v) => (f.startMcapSol = v)); radio('fee', (v) => (f.fees.startBps = v * 100)); radio('decay', (v) => (f.fees.seconds = v));
+  radio('mc', (v) => { f.startMcapSol = v; $('#mcCustom').value = ''; });
+  $('#mcCustom').oninput = (e) => {
+    const v = Math.round(Number(e.target.value));
+    if (v >= 5 && v <= 1000) { f.startMcapSol = v; $$('[data-mc]').forEach((x) => { x.classList.remove('on'); x.setAttribute('aria-checked', 'false'); }); paint(); }
+  }; radio('fee', (v) => { f.fees.startBps = v * 100; f.fees.periods = feePeriods(f.fees.startBps, f.fees.seconds); }); radio('decay', (v) => { f.fees.seconds = v; f.fees.periods = feePeriods(f.fees.startBps, f.fees.seconds); });
   $('#img').onchange = (e) => {
     const file = e.target.files[0]; if (!file) return;
     if (file.size > 1_000_000) { toast('Image must be under 1 MB'); return; }
@@ -751,9 +760,9 @@ function viewHow(root) {
       <div class="step"><div class="n">3</div><h3>Lock or burn the LP</h3><p>On Meteora the LP is permanently locked and its fees go to you in SOL. On PumpSwap the LP tokens are burned. Either way, nobody can ever pull the liquidity.</p></div>
     </div>
     <section class="faq">
-      <details open><summary>Meteora or PumpSwap?</summary><p>Meteora needs no SOL from you, has a hard price floor at launch, starts with a high anti-snipe fee and pays you trading fees. PumpSwap puts your coin on pump.fun's own DEX, where pump.fun traders already are, but you seed the SOL side yourself, there's no floor, and there are no creator fees.</p></details>
+      <details open><summary>Meteora or PumpSwap?</summary><p>Meteora needs no SOL from you, has a hard price floor at launch, starts with a short anti-snipe fee and pays you trading fees. PumpSwap puts your coin on pump.fun's own DEX, where pump.fun traders already are, but you seed the SOL side yourself, there's no floor, and there are no creator fees.</p></details>
       <details><summary>Why is the Meteora launch price a floor?</summary><p>At launch the pool holds only your token and no SOL. Price can only rise as people buy, and sellers can only sell back into SOL that buyers put in. It can never trade below where it started.</p></details>
-      <details><summary>What about snipers?</summary><p>On Meteora, each pool starts with a high swap fee (50% by default) that decays to 1% over the first minutes. Bots that buy the first block pay heavily for it, and those fees go to the creator.</p></details>
+      <details><summary>What about snipers?</summary><p>On Meteora, each pool can start with a higher swap fee (10% by default) that fades to 1% within 15 to 60 seconds. Bots that buy the first block pay for it, and those fees go to the creator. Trackers show it as tax only until it fades. You can also turn it off.</p></details>
       <details><summary>Where can my coin be traded?</summary><p>Here, on Jupiter, in wallets with built-in swaps, and anywhere else that routes to Meteora or PumpSwap. It shows up on DexScreener and Birdeye like any other pool.</p></details>
       <details><summary>Who holds the keys?</summary><p>You do. Your browser creates the new token's keypair and your wallet signs every transaction. The leanlaunch server only builds unsigned transactions and never holds funds or keys.</p></details>
       <details><summary>What does it cost?</summary><p>About 0.03 SOL in rent for the token and pool accounts, plus network fees. PumpSwap launches also need the SOL you put in the pool${state.cfg.platformFeeSol ? ` and a ${state.cfg.platformFeeSol} SOL platform fee` : ''}.</p></details>
